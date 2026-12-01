@@ -162,7 +162,7 @@ async function asset(file,height,x,y,z,rotation=0,edit){
  const bounds=new T.Box3().setFromObject(model);const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());const scale=height/size.y;
  const wrap=new T.Group();model.scale.multiplyScalar(scale);model.position.x-=center.x*scale;model.position.y-=bounds.min.y*scale;model.position.z-=center.z*scale;wrap.add(model);wrap.position.set(x,y,z);scene.add(wrap);
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const materials=Array.isArray(o.material)?o.material:[o.material];for(const m of materials){if(m.map)m.map.anisotropy=Math.min(16,r.capabilities.getMaxAnisotropy());if(m.transparent&&m.opacity===1){m.alphaTest=.35;m.depthWrite=true;}}}});
- loaded.push(file);status.textContent=`Setting up the studio ${loaded.length} / 13`;return wrap;
+ loaded.push(file);snapshotDirty=true;return wrap;
  }catch(e){failed.push(file);console.error('Some models could not load',file,e);return null;}
 }
 
@@ -199,14 +199,18 @@ const visibleHeight=2*(homeDistance+15)*Math.tan(T.MathUtils.degToRad(camera.fov
 // World-space overscan exceeds the full horizontal and vertical pointer orbit range.
 const size=visibleHeight*Math.max(1,camera.aspect/(1660/948))*1.20;photographicWall.scale.setScalar(size);photographicWall.position.y=4.1-15*.15/homeDistance;
 }
-const [deskLamp,deskPens,deskClock,deskCamera,deskMug]=await Promise.all([
+const deskAssets=Promise.all([
 asset('desk_lamp.glb',3.3,-5.05,1.75,-.15,.2,model=>refineDeskLamp(T,model)),
 asset('pens_with_pencil_holder_-_desk_props.glb',1.35,5.0,1.75,-.35,0,model=>refineDeskAsset(T,model,'pens',texture)),
 asset('digital_clock.glb',.55,-3.85,deskBooks.clockBase,.35,-Math.PI/2,model=>refineDeskAsset(T,model,'clock',texture)),
 asset('canon_eos_5d_mark_iv.glb',.72,4.05,1.75,.65,Math.PI+.16,model=>refineDeskAsset(T,model,'camera',texture)),
 asset('high-clarity_glass_coffee_mug__cup.glb',.65,2.7,1.78,.9,0,model=>refineDeskAsset(T,model,'mug',texture))]);
-addDeskPropDetails(T,scene,{pens:deskPens,mug:deskMug,camera:deskCamera,clockBase:deskBooks.clockBase},texture);
-lightDeskLamp(T,scene,deskLamp);
+deskAssets.then(([deskLamp,deskPens,,deskCamera,deskMug])=>{
+ addDeskPropDetails(T,scene,{pens:deskPens,mug:deskMug,camera:deskCamera,clockBase:deskBooks.clockBase},texture);
+ lightDeskLamp(T,scene,deskLamp);
+ snapshotDirty=true;
+ document.body.dataset.sceneAssets=failed.length?'partial':'ready';
+});
 function resize(){snapshotDirty=true;r.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);ao.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth/innerHeight<1.25?50:32;camera.position.z=innerWidth/innerHeight<1?19:12.2;camera.lookAt(0,4.1,0);camera.updateProjectionMatrix();fitPhotographicBackdrop();}resize();addEventListener('resize',resize);
 const ray=new T.Raycaster();function hit(e){ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),camera);for(const h of ray.intersectObjects(Object.values(targets),true)){let o=h.object;while(o){for(const [id,g]of Object.entries(targets))if(o===g)return id;o=o.parent;}}}
 r.domElement.addEventListener('pointermove',e=>{const id=hit(e);r.domElement.style.cursor=id?'pointer':'default';humanContactCard.setHovered(id==='human');});r.domElement.addEventListener('pointerleave',()=>humanContactCard.setHovered(false));r.domElement.addEventListener('click',e=>{const id=hit(e);if(id){status.textContent={input:'Computer · Chat and video uploads',trends:'Trending video display',report:'Creator report note',human:'1:1 Consultation'}[id];window.dispatchEvent(new CustomEvent('studio:select',{detail:{entry:id}}));}});
