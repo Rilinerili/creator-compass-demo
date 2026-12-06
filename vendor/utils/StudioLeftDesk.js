@@ -5,22 +5,26 @@ export function createBookStack(T,scene,makeTexture){
  const fiber=makeTexture((c,w,h)=>{c.fillStyle='#b5b2a8';c.fillRect(0,0,w,h);for(let y=0;y<h;y+=3){c.fillStyle=y%2?'#8c8b8140':'#e3dfcd55';c.fillRect(0,y,w,1);}for(let x=0;x<w;x+=3){c.fillStyle=x%2?'#77786b24':'#f6f0d32b';c.fillRect(x,0,1,h);}for(let i=0;i<18000;i++){c.fillStyle=random()>.5?'#ffffff13':'#00000015';c.fillRect(random()*w,random()*h,1,1);}},512,512);
  fiber.wrapS=fiber.wrapT=T.RepeatWrapping;fiber.repeat.set(3,2);
  const pageMap=makeTexture((c,w,h)=>{
-  const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#c6bda5');g.addColorStop(.13,'#eee4cb');g.addColorStop(.53,'#ded3b8');g.addColorStop(.88,'#e9dfc4');g.addColorStop(1,'#b1a991');c.fillStyle=g;c.fillRect(0,0,w,h);
-  for(let y=0;y<h;y+=3+Math.floor(random()*3)){c.fillStyle=`rgba(92,78,56,${.06+random()*.14})`;c.fillRect(0,y,w,1);c.fillStyle='#fff9df54';c.fillRect(0,y+1,w,1);}
+  const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#c7bdab');g.addColorStop(.075,'#f4eedc');g.addColorStop(.52,'#ebe0c9');g.addColorStop(.92,'#f0e6d3');g.addColorStop(1,'#b3a58d');c.fillStyle=g;c.fillRect(0,0,w,h);
+  for(let y=1;y<h;y+=2+Math.floor(random()*3)){
+   const fade=c.createLinearGradient(0,0,w,0);
+   fade.addColorStop(0,'#89734f15');fade.addColorStop(.14,`rgba(103,85,57,${.08+random()*.15})`);fade.addColorStop(.8,'#8b75531f');fade.addColorStop(1,'#89734f0a');
+   c.fillStyle=fade;c.fillRect(0,y,w,1);
+  }
   for(let i=0;i<15000;i++){c.fillStyle=random()>.5?'#ffffff0c':'#59482e0c';c.fillRect(random()*w,random()*h,1,1);}
  },1024,512);
  const paper=new T.MeshStandardMaterial({map:pageMap,color:'#fff8e6',bumpMap:pageMap,bumpScale:.0015,roughness:.96});
  const shadowMap=makeTexture((c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,w*.16,w/2,h/2,w*.5);g.addColorStop(0,'#20180fc4');g.addColorStop(.65,'#20180f66');g.addColorStop(1,'#20180f00');c.fillStyle=g;c.fillRect(0,0,w,h);},256,256);
  const mesh=(geometry,material,parent,x=0,y=0,z=0)=>{const o=new T.Mesh(geometry,material);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o;};
  const configs=[
-  {w:1.49,d:.92,t:.17,x:-3.88,z:.27,angle:-.035,color:'#56676b',title:'THE ART OF NOTICING',author:'A FIELD GUIDE',year:'01'},
-  {w:1.40,d:.87,t:.17,x:-3.82,z:.29,angle:Math.PI+.048,color:'#a77f5b',title:'ON CREATIVE WORK',author:'STUDIO EDITIONS',year:'02'},
-  {w:1.47,d:.90,t:.19,x:-3.86,z:.25,angle:.018,color:'#4e6964',title:'EVERYDAY NOTES',author:'IDEAS & OBSERVATIONS',year:'03'}
+  {w:1.54,d:.94,t:.17,x:-3.86,z:.30,angle:-.085,color:'#455261',title:'THE ART OF NOTICING',author:'A FIELD GUIDE',year:'01'},
+  {w:1.43,d:.88,t:.15,x:-3.79,z:.31,angle:Math.PI+.046,color:'#ac7855',title:'ON CREATIVE WORK',author:'STUDIO EDITIONS',year:'02'},
+  {w:1.43,d:.88,t:.17,x:-3.88,z:.22,angle:.072,color:'#4b665f',title:'EVERYDAY NOTES',author:'IDEAS & OBSERVATIONS',year:'03'}
  ];
  let bottom=1.752;
  for(const cfg of configs){
   const {w,d,t,title,author,year}=cfg,g=new T.Group();g.position.set(cfg.x,bottom,cfg.z);g.rotation.y=cfg.angle;scene.add(g);
-  const cloth=new T.MeshStandardMaterial({color:cfg.color,bumpMap:fiber,bumpScale:.0014,roughnessMap:fiber,roughness:.8});
+  const cloth=new T.MeshPhysicalMaterial({color:cfg.color,bumpMap:fiber,bumpScale:.0022,roughness:.88,sheen:.29,sheenColor:cfg.color,sheenRoughness:.7});
   mesh(new RoundedBoxGeometry(w,.015,d,4,.005),cloth,g,0,.0075,0);mesh(new RoundedBoxGeometry(w,.015,d,4,.005),cloth,g,0,t-.0075,0);
   // A slightly irregular book block with recessed fore-edges, rather than solid foam slabs.
   const pages=new T.BoxGeometry(w-.045,t-.037,d-.064,12,72,8),pos=pages.attributes.position;
@@ -28,7 +32,7 @@ export function createBookStack(T,scene,makeTexture){
   pages.computeVertexNormals();mesh(pages,paper,g,0,t/2,-.012);
   // Rounded, cloth-wrapped spine, with a gold title and a darker hinge crease at either end.
   const spineMap=makeTexture((c,W,H)=>{c.fillStyle=cfg.color;c.fillRect(0,0,W,H);const shade=c.createLinearGradient(0,0,0,H);shade.addColorStop(0,'#00000055');shade.addColorStop(.2,'#ffffff12');shade.addColorStop(.5,'#ffffff20');shade.addColorStop(.82,'#00000008');shade.addColorStop(1,'#00000066');c.fillStyle=shade;c.fillRect(0,0,W,H);for(let i=0;i<15000;i++){c.fillStyle=random()>.5?'#ffffff0a':'#0000000d';c.fillRect(random()*W,random()*H,1,1);}c.fillStyle='#d6c291';c.fillRect(35,27,2,H-54);c.fillRect(W-37,27,2,H-54);c.font='500 31px Georgia, serif';c.fillText(title,75,H*.58);c.font='17px Georgia, serif';c.fillStyle='#baa878';c.fillText(year,W-111,H*.56);},1024,160);
-  const spineMaterial=new T.MeshStandardMaterial({map:spineMap,bumpMap:fiber,bumpScale:.0007,roughness:.66});
+  const spineMaterial=new T.MeshPhysicalMaterial({map:spineMap,bumpMap:fiber,bumpScale:.0015,roughness:.69,sheen:.24,sheenColor:cfg.color,sheenRoughness:.66});
   const positions=[],uvs=[],indices=[],n=24;
   for(let j=0;j<=n;j++){const theta=-Math.PI/2+j/n*Math.PI;for(let side=0;side<2;side++){positions.push((side-.5)*(w-.012),t/2+Math.sin(theta)*(t/2-.008),d/2-.028+Math.cos(theta)*.035);uvs.push(side,j/n);}}
   for(let j=0;j<n;j++){const a=j*2;indices.push(a,a+1,a+3,a,a+3,a+2);}
@@ -40,25 +44,38 @@ export function createBookStack(T,scene,makeTexture){
   const print=new T.MeshStandardMaterial({map:coverPrint,transparent:true,depthWrite:false,roughness:.44,metalness:.25,polygonOffset:true,polygonOffsetFactor:-1});const lettering=mesh(new T.PlaneGeometry(w-.03,d-.03),print,g,0,t+.0015,0);lettering.rotation.x=-Math.PI/2;lettering.castShadow=false;
   // Shallow contact falloff sits on the support below each book, without coplanar faces.
   const contact=new T.Mesh(new T.PlaneGeometry(w*1.13,d*1.15),new T.MeshBasicMaterial({map:shadowMap,transparent:true,opacity:.35,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.y=-.0005;g.add(contact);
+  if(year==='03'){
+   const ribbon=new T.Mesh(new T.PlaneGeometry(.032,.128),new T.MeshStandardMaterial({color:'#b68154',bumpMap:fiber,bumpScale:.0009,roughness:.91,side:T.DoubleSide}));
+   ribbon.position.set(w*.285,t-.055,d/2+.020);ribbon.rotation.x=-.27;ribbon.castShadow=true;g.add(ribbon);
+  }
   bottom+=t+.001;
  }
- // A restrained fabric bookmark adds an identifiable, physical detail to the top binding.
- const ribbon=new T.Mesh(new T.PlaneGeometry(.027,.115),new T.MeshStandardMaterial({color:'#98704e',roughness:.95,side:T.DoubleSide}));ribbon.position.set(-3.56,2.138,.756);ribbon.rotation.x=-.22;ribbon.castShadow=true;scene.add(ribbon);
  return {clockBase:bottom+.003};
 }
 
-export function refineDeskLamp(T,model){
+export function refineDeskLamp(T,model,makeTexture){
+ const powderCoat=makeTexture((c,w,h)=>{
+  c.fillStyle='#a1a1a1';c.fillRect(0,0,w,h);
+  let seed=141;for(let i=0;i<6800;i++){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;const x=(seed>>>8)%w;
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;const y=(seed>>>8)%h;
+   c.fillStyle=i%2?'#ffffff32':'#00000033';c.fillRect(x,y,1,1);
+  }
+ },256,256);
+ powderCoat.colorSpace=T.NoColorSpace;
+ powderCoat.wrapS=powderCoat.wrapT=T.RepeatWrapping;powderCoat.repeat.set(3,3);
  const cache=new Map();model.traverse(o=>{if(!o.isMesh)return;const original=o.material;let key=original.name;
- if(key==='01_-_Default')key=o.name.includes('Cylinder005')||o.name.includes('Cylinder006')?'enamel':'arm';
+ if(key==='01_-_Default')key=o.name.includes('Cylinder005')?'enamel':o.name.includes('Cylinder006')?'base':'arm';
  if(!cache.has(key)){
   let props={color:'#303940',metalness:.48,roughness:.38,clearcoat:.25,clearcoatRoughness:.27};
-  if(key==='enamel')props={color:'#303a42',metalness:.52,roughness:.28,clearcoat:.65,clearcoatRoughness:.18};
-  if(key==='arm')props={color:'#48525a',metalness:.75,roughness:.32,clearcoat:.25};
-  if(key==='03_-_Default')props={color:'#a5aaa9',metalness:.9,roughness:.22};
-  if(key==='02_-_Default')props={color:'#485056',metalness:.8,roughness:.28};
+  if(key==='enamel')props={color:'#26343a',metalness:.31,roughness:.41,clearcoat:.44,clearcoatRoughness:.28,bumpMap:powderCoat,bumpScale:.011};
+  if(key==='base')props={color:'#252c2e',metalness:.36,roughness:.5,bumpMap:powderCoat,bumpScale:.008};
+  if(key==='arm')props={color:'#48555c',metalness:.64,roughness:.42,clearcoat:.18,bumpMap:powderCoat,bumpScale:.006};
+  if(key==='03_-_Default')props={color:'#9fabae',metalness:.85,roughness:.36};
+  if(key==='02_-_Default')props={color:'#6d777a',metalness:.76,roughness:.29};
   if(key==='Material_13')props={color:'#e5dac4',metalness:.22,roughness:.48};
   if(key==='05_-_Default')props={color:'#b9ad94',metalness:0,roughness:.55};
-  if(key==='Ceramic')props={color:'#fff3dc',emissive:'#ffda9e',emissiveIntensity:1.45,roughness:.3};
+  if(key==='Ceramic')props={color:'#fff5df',emissive:'#ffd9a6',emissiveIntensity:.91,roughness:.42,clearcoat:.2};
   cache.set(key,new T.MeshPhysicalMaterial(props));
  }
  o.material=cache.get(key);
@@ -70,7 +87,7 @@ export function lightDeskLamp(T,scene,lamp){
  lamp.traverse(o=>{if(o.isMesh&&o.name.includes('Ceramic'))bulb=o;});if(!bulb)return;
  bulb.castShadow=false;
  const center=new T.Box3().setFromObject(bulb).getCenter(new T.Vector3());
- const light=new T.SpotLight('#ffd5a0',7.5,4.7,.70,.7,2);light.position.copy(center).add(new T.Vector3(0,-.025,.01));light.target.position.set(-3.85,1.76,.48);
+ const light=new T.SpotLight('#ffdeb4',10,5.0,.64,.72,2);light.position.copy(center).add(new T.Vector3(0,-.031,.015));light.target.position.set(-3.85,1.76,.48);
  light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.shadow.camera.near=.06;light.shadow.camera.far=5;light.shadow.bias=-.00015;light.shadow.normalBias=.004;light.shadow.radius=4;
  scene.add(light,light.target);
  // Small, neutral bounce reveals the shade's curved silhouette and the metal joints.

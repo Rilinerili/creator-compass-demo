@@ -4,13 +4,16 @@ export function createDetailedKeyboard(T,scene,makeTexture){
  const group=new T.Group();group.position.set(-.12,1.77,1.25);group.rotation.x=.045;scene.add(group);
  const add=(geometry,material,x,y,z)=>{const m=new T.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;group.add(m);return m;};
  const grain=makeTexture((c,w,h)=>{c.fillStyle='#b0b0b0';c.fillRect(0,0,w,h);for(let y=0;y<h;y+=2){c.fillStyle=y%4?'#989898':'#c7c7c7';c.fillRect(0,y,w,1);}},512,256);
- const shell=new T.MeshPhysicalMaterial({color:'#58605e',metalness:.7,roughness:.36,roughnessMap:grain,clearcoat:.15});
+ grain.colorSpace=T.NoColorSpace;
+ const shell=new T.MeshPhysicalMaterial({color:'#65706d',metalness:.72,roughness:.38,roughnessMap:grain,anisotropy:.45,clearcoat:.19,clearcoatRoughness:.33});
  const inset=new T.MeshStandardMaterial({color:'#171e20',roughness:.75});
  add(new RoundedBoxGeometry(3.50,.100,1.04,5,.027),shell,0,.060,0);
  add(new RoundedBoxGeometry(3.44,.012,.99,4,.018),new T.MeshStandardMaterial({color:'#293332',metalness:.35,roughness:.5}),0,.109,0);
  add(new RoundedBoxGeometry(3.40,.010,.95,4,.015),inset,0,.117,0);
  const keyGrain=makeTexture((c,w,h)=>{c.fillStyle='#aaaaaa';c.fillRect(0,0,w,h);let s=151;for(let i=0;i<10000;i++){s=(s*1664525+1013904223)>>>0;const x=s%w;s=(s*1664525+1013904223)>>>0;c.fillStyle=i%2?'#ffffff22':'#00000018';c.fillRect(x,s%h,1,1);}},256,256);
- const capMaterials={normal:new T.MeshStandardMaterial({color:'#384341',roughness:.53,bumpMap:keyGrain,bumpScale:.0004}),mod:new T.MeshStandardMaterial({color:'#626b62',roughness:.59,bumpMap:keyGrain,bumpScale:.0004}),accent:new T.MeshStandardMaterial({color:'#ac8761',roughness:.48}),dark:new T.MeshStandardMaterial({color:'#233432',roughness:.48})};
+ keyGrain.colorSpace=T.NoColorSpace;
+ const cap=(color,roughness)=>new T.MeshStandardMaterial({color,roughness,bumpMap:keyGrain,bumpScale:.00065});
+ const capMaterials={normal:cap('#46514e',.62),mod:cap('#68716c',.66),accent:cap('#b88d68',.64),dark:cap('#333e3f',.58)};
  const keys=[],unit=.148,start=-1.62,rowZ=[-.4,-.245,-.09,.065,.22,.375];
  function row(items,z){let x=start;for(const item of items){const [label,u=1,color='normal']=Array.isArray(item)?item:[item];const w=unit*u-.016;keys.push({label,x:x+w/2,z,w,d:.123,color});x+=unit*u;}}
  row([['Esc',1,'accent'],...Array.from({length:12},(_,i)=>['F'+(i+1),1,'mod']),['Del',1.6,'mod']],rowZ[0]);
@@ -44,16 +47,36 @@ export function createDetailedKeyboard(T,scene,makeTexture){
 
 export function refineDeskAsset(T,model,kind,makeTexture){
  const materials=new Map();
- const grain=kind==='mug'?makeTexture((c,w,h)=>{c.fillStyle='#b6b2a5';c.fillRect(0,0,w,h);for(let i=0;i<9000;i++){c.fillStyle=i%2?'#ffffff1a':'#00000012';c.fillRect((i*113)%w,(i*73)%h,1,1);}},256,256):null;
+ const grain=kind==='mug'?makeTexture((c,w,h)=>{
+  c.fillStyle='#e9e1d5';c.fillRect(0,0,w,h);
+  let seed=71;
+  for(let i=0;i<2500;i++){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;const x=(seed>>>8)%w;
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;const y=(seed>>>8)%h;
+   c.fillStyle=i%9?'#745f483b':'#68534088';c.beginPath();c.ellipse(x,y,i%9?.9:1.5,.74,i*.6,0,Math.PI*2);c.fill();
+  }
+ },384,384):null;
+ if(grain){grain.flipY=false;grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(2,2);}
  model.traverse(o=>{if(!o.isMesh)return;const source=o.material,key=source.uuid;if(materials.has(key)){o.material=materials.get(key);return;}let mat;
   const common=Object.fromEntries(Object.entries({map:source.map,normalMap:source.normalMap,normalScale:source.normalScale,roughnessMap:source.roughnessMap,metalnessMap:source.metalnessMap}).filter(([,v])=>v!==undefined&&v!==null));
-  if(kind==='mug')mat=new T.MeshPhysicalMaterial({color:'#cbb994',roughness:.29,metalness:0,clearcoat:.65,clearcoatRoughness:.15,bumpMap:grain,bumpScale:.0009});
-  if(kind==='pens')mat=new T.MeshPhysicalMaterial({...common,color:'#ffffff',roughness:source.name==='Penholder'?.37:.65,metalness:source.name==='Penholder'?.16:.04,clearcoat:source.name==='Penholder'?.45:.18,clearcoatRoughness:.25});
-  if(kind==='clock')mat=new T.MeshPhysicalMaterial({...common,color:source.name==='Material.001'?'#202a2e':source.map?'#ffffff':'#8a928e',roughness:source.map?.3:.39,metalness:source.map?.1:.3,clearcoat:source.map?.36:.27,clearcoatRoughness:.21});
-  if(kind==='camera'){
+  if(kind==='mug'){
+   const {geometry}=o, positions=geometry.attributes.position, colors=new Float32Array(positions.count*3);
+   geometry.computeBoundingBox();const {min,max}=geometry.boundingBox;
+   const glaze=new T.Color('#ded2b9'),clay=new T.Color('#a57853'),rim=new T.Color('#bfa587'),shade=new T.Color();
+   for(let i=0;i<positions.count;i++){
+    const v=(positions.getY(i)-min.y)/(max.y-min.y);
+    shade.copy(clay).lerp(glaze,T.MathUtils.smoothstep(v,.13,.23)).lerp(rim,T.MathUtils.smoothstep(v,.94,1)*.48);
+    shade.toArray(colors,i*3);
+   }
+   geometry.setAttribute('color',new T.BufferAttribute(colors,3));
+   mat=new T.MeshPhysicalMaterial({map:grain,vertexColors:true,roughness:.43,clearcoat:.48,clearcoatRoughness:.26,bumpMap:grain,bumpScale:.0021});
+  }
+  if(kind==='pens')mat=new T.MeshPhysicalMaterial({...common,color:source.name==='Penholder'?'#d8cbbb':'#ffffff',roughness:source.name==='Penholder'?.51:.57,metalness:source.name==='Penholder'?.46:.03,clearcoat:source.name==='Penholder'?.28:.31,clearcoatRoughness:.32});
+  if(kind==='clock')mat=new T.MeshPhysicalMaterial({...common,color:source.name==='Material.001'?'#29343a':source.map?'#ffffff':'#9ba4a3',roughness:source.map?.29:.46,metalness:source.map?.08:.38,clearcoat:source.map?.44:.24,clearcoatRoughness:.24});
+  if(kind==='camera'&&source.map){
    const im=source.map.image,W=im.width,H=im.height,roughCanvas=document.createElement('canvas'),metalCanvas=document.createElement('canvas'),glassCanvas=document.createElement('canvas');for(const cv of [roughCanvas,metalCanvas,glassCanvas]){cv.width=W;cv.height=H;}
    const rc=roughCanvas.getContext('2d'),mc=metalCanvas.getContext('2d'),gc=glassCanvas.getContext('2d');rc.fillStyle='#b5b5b5';rc.fillRect(0,0,W,H);mc.fillStyle='#141414';mc.fillRect(0,0,W,H);gc.fillStyle='#222222';gc.fillRect(0,0,W,H);
-   for(const [ctx,color,r]of [[rc,'#777777',.09],[mc,'#c0c0c0',.09],[rc,'#161616',.039],[mc,'#080808',.039],[gc,'#eeeeee',.041]]){ctx.fillStyle=color;ctx.beginPath();ctx.arc(W*.359,H*.517,W*r,0,Math.PI*2);ctx.fill();}
+   for(const [ctx,color,r]of [[rc,'#949494',.09],[mc,'#c0c0c0',.09],[rc,'#242424',.039],[mc,'#080808',.039],[gc,'#eeeeee',.041]]){ctx.fillStyle=color;ctx.beginPath();ctx.arc(W*.359,H*.517,W*r,0,Math.PI*2);ctx.fill();}
    const mask=cv=>{const t=new T.CanvasTexture(cv);t.flipY=source.map.flipY;t.wrapS=source.map.wrapS;t.wrapT=source.map.wrapT;return t;};
    mat=new T.MeshPhysicalMaterial({map:source.map,normalMap:source.normalMap,normalScale:source.normalScale,roughness:1,roughnessMap:mask(roughCanvas),metalness:1,metalnessMap:mask(metalCanvas),clearcoat:.65,clearcoatMap:mask(glassCanvas),clearcoatRoughness:.12,iridescence:.13,iridescenceMap:mask(glassCanvas),iridescenceThicknessRange:[180,250],transparent:false,side:T.FrontSide});
    mat.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=max(diffuseColor.rgb,vec3(.006,.008,.009));');};
@@ -74,7 +97,20 @@ export function addDeskPropDetails(T,scene,props,makeTexture){
   props.camera.updateMatrixWorld(true);const normal=new T.Vector3(Math.sin(.16),0,Math.cos(.16)),points=[];let far=-Infinity;
   props.camera.traverse(o=>{if(!o.isMesh)return;const pos=o.geometry.attributes.position,v=new T.Vector3();for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);far=Math.max(far,v.dot(normal));points.push(v.clone());}});
   const front=new T.Box3().setFromPoints(points.filter(v=>far-v.dot(normal)<.013)),center=front.getCenter(new T.Vector3()),size=front.getSize(new T.Vector3()),radius=Math.min(size.y,size.x/Math.cos(.16))*.38;center.addScaledVector(normal,far-center.dot(normal)+.003);
-  const opticalMap=makeTexture((c,w,h)=>{const x=w/2,y=h/2,R=w*.49,g=c.createRadialGradient(x*.85,y*.8,w*.03,x,y,R);g.addColorStop(0,'#243f48');g.addColorStop(.35,'#0c202a');g.addColorStop(.62,'#1f2937');g.addColorStop(.82,'#242737');g.addColorStop(1,'#07131a');c.fillStyle=g;c.fillRect(0,0,w,h);for(const [r,col]of [[.45,'#8a735c88'],[.39,'#53698088'],[.33,'#6b777266'],[.27,'#344255']]){c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.arc(x,y,w*r,0,Math.PI*2);c.stroke();}c.fillStyle='#030b11';c.beginPath();for(let i=0;i<9;i++){const theta=i/9*Math.PI*2;c.lineTo(x+Math.cos(theta)*w*.22,y+Math.sin(theta)*h*.22);}c.closePath();c.fill();},768,768);
+  const opticalMap=makeTexture((c,w,h)=>{
+   const x=w/2,y=h/2,g=c.createRadialGradient(x*.86,y*.77,w*.04,x,y,w*.49);
+   g.addColorStop(0,'#2b4c51');g.addColorStop(.36,'#102532');g.addColorStop(.64,'#273045');g.addColorStop(.82,'#1a2c33');g.addColorStop(1,'#091316');
+   c.fillStyle=g;c.fillRect(0,0,w,h);
+   for(const [r,col,line]of [[.472,'#666b6a',2],[.443,'#924f47',4],[.392,'#687e82',2],[.334,'#68757799',3],[.278,'#394658',2]]){
+    c.strokeStyle=col;c.lineWidth=line;c.beginPath();c.arc(x,y,w*r,0,Math.PI*2);c.stroke();
+   }
+   c.fillStyle='#08141c';c.beginPath();
+   for(let i=0;i<9;i++){const theta=i/9*Math.PI*2;c.lineTo(x+Math.cos(theta)*w*.219,y+Math.sin(theta)*h*.219);}
+   c.closePath();c.fill();
+   const reflection=c.createRadialGradient(w*.39,h*.32,0,w*.39,h*.32,w*.24);
+   reflection.addColorStop(0,'#ccede65c');reflection.addColorStop(.42,'#8c9dc134');reflection.addColorStop(1,'#8c9dc100');
+   c.fillStyle=reflection;c.fillRect(0,0,w,h);
+  },512,512);
   const positions=[0,0,.007],uv=[.5,.5],indices=[],segments=72,rings=12;
   for(let ring=1;ring<=rings;ring++)for(let j=0;j<segments;j++){const t=j/segments*Math.PI*2,r=radius*ring/rings,x=Math.cos(t)*r,y=Math.sin(t)*r;positions.push(x,y,.007*(1-(r/radius)**2));uv.push(x/radius*.5+.5,y/radius*.5+.5);}
   for(let j=0;j<segments;j++)indices.push(0,1+j,1+(j+1)%segments);
@@ -84,6 +120,4 @@ export function addDeskPropDetails(T,scene,props,makeTexture){
   const glass=new T.Mesh(geometry,new T.MeshPhysicalMaterial({map:opticalMap,metalness:.22,roughness:.16,clearcoat:1,clearcoatRoughness:.09,iridescence:.15,iridescenceThicknessRange:[180,250]}));lensGroup.add(glass);
   lensGroup.add(new T.Mesh(new T.TorusGeometry(radius+.004,.003,10,96),new T.MeshStandardMaterial({color:'#515952',metalness:.85,roughness:.3})));
  }
- const shadow=makeTexture((c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w*.5);g.addColorStop(0,'#21170fb3');g.addColorStop(.6,'#21170f44');g.addColorStop(1,'#21170f00');c.fillStyle=g;c.fillRect(0,0,w,h);},256,256);
- for(const [x,y,z,w,d]of [[4.05,1.751,.65,1.40,1.1],[2.6,1.751,.9,.95,.82],[5,1.751,-.35,.75,.7],[-3.85,props.clockBase+.001,.35,.95,.5]]){const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:shadow,transparent:true,depthWrite:false,opacity:.47}));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);scene.add(m);}
 }

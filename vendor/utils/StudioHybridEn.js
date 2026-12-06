@@ -25,28 +25,41 @@ const canvas=document.querySelector('canvas');if(canvas){canvas.tabIndex=-1;canv
 });
 
 try{
-const r=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});r.setPixelRatio(Math.min(Math.max(devicePixelRatio,2),2.5));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=.96;document.body.prepend(r.domElement);
+const r=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});r.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.5),2));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=.96;document.body.prepend(r.domElement);
 const scene=new T.Scene();scene.background=new T.Color('#d2cec7');
 const pmrem=new T.PMREMGenerator(r);const envRoom=new RoomEnvironment();scene.environment=pmrem.fromScene(envRoom,.06).texture;scene.environmentIntensity=.22;envRoom.dispose();pmrem.dispose();
 const camera=new T.PerspectiveCamera(44,1,.1,100);const home=new T.Vector3(.4,5.6,13.9),homeTarget=new T.Vector3(0,2.3,0);camera.position.copy(home);let target=homeTarget.clone(),desired=home.clone(),aim=homeTarget.clone();
 // Broad neutral indoor illumination with soft shadows, matched visually to the reference.
 scene.add(new T.HemisphereLight('#eeedf0','#71634c',.30));
 const fill=new T.DirectionalLight('#e7e9ed',.22);fill.position.set(-4,5,7);scene.add(fill);
-const sun=new T.DirectionalLight('#fff0d5',4.0);sun.position.set(-3.5,8,-5);sun.target.position.set(0,0,0);scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.2,far:30});sun.shadow.normalBias=.015;sun.shadow.bias=-.00015;sun.shadow.radius=3;sun.shadow.blurSamples=12;
+const sun=new T.DirectionalLight('#fff1dc',3.85);sun.position.set(-6.5,8.4,-3.4);sun.target.position.set(0,1.75,.7);scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-8,right:8,top:7,bottom:-7,near:.2,far:27});sun.shadow.normalBias=.008;sun.shadow.bias=-.00012;sun.shadow.radius=2.4;
 const renderTarget=new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloatType});renderTarget.samples=4;const composer=new EffectComposer(r,renderTarget);composer.addPass(new RenderPass(scene,camera));const ao=new SSAOPass(scene,camera,innerWidth,innerHeight);ao.kernelRadius=.23;ao.minDistance=.001;ao.maxDistance=.18;composer.addPass(ao);composer.addPass(new OutputPass());
 // Apply a restrained saturation/contrast grade in display space, preserving neutral grays.
 const colorGrade=new ShaderPass({uniforms:{tDiffuse:{value:null},saturation:{value:1.32},contrast:{value:1.035}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform sampler2D tDiffuse;uniform float saturation;uniform float contrast;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float l=dot(c.rgb,vec3(.2126,.7152,.0722));vec3 color=mix(vec3(l),c.rgb,saturation);color=(color-.5)*contrast+.5;gl_FragColor=vec4(clamp(color,0.0,1.0),c.a);}`});composer.addPass(colorGrade);
-const rim=new T.DirectionalLight('#e1e7ef',1.0);rim.position.set(5,5,-3);scene.add(rim);
+const rim=new T.DirectionalLight('#e9eef5',.78);rim.position.set(5,5,-3);scene.add(rim);
 let seed=77;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
 function texture(draw,w=512,h=512){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(8,r.capabilities.getMaxAnisotropy());return t;}
-const wood=texture((c,w,h)=>{c.fillStyle='#bc874b';c.fillRect(0,0,w,h);for(let i=0;i<1100;i++){c.strokeStyle=`rgba(${rand()>.5?'72,47,19':'255,233,188'},${rand()*.12})`;c.beginPath();const x=rand()*w;c.moveTo(x,0);c.bezierCurveTo(x+rand()*12,170,x-rand()*12,340,x+rand()*8,h);c.stroke();}});
+const wood=texture((c,w,h)=>{
+ const pixels=c.createImageData(w,h);
+ for(let x=0;x<w;x++){
+  const u=x/w, sweep=5*Math.sin(u*10)+2*Math.sin(u*31);
+  for(let y=0;y<h;y++){
+   const v=y+sweep+4*Math.sin(u*13+y*.045);
+   const band=5*Math.sin(v*.106)+3*Math.sin(v*.36+u*9);
+   const pore=-Math.pow(.5+.5*Math.cos(v*1.14+u*25),7)*14;
+   const value=band+pore+(rand()-.5)*5;
+   const i=(y*w+x)*4;
+   pixels.data[i]=190+value;pixels.data[i+1]=151+value;pixels.data[i+2]=108+value;pixels.data[i+3]=255;
+  }
+ }
+ c.putImageData(pixels,0,0);
+},1536,192);
 const rug=texture((c,w,h)=>{
 c.fillStyle='#a75b3d';c.fillRect(0,0,w,h);
 for(let y=0;y<h;y+=8)for(let x=0;x<w;x+=8){const alt=((x+y)/8)%2===0;c.fillStyle=['#c1774e','#a24c31','#d29262','#843d2b'][Math.floor(rand()*4)];c.fillRect(x+(alt?1:0),y,alt?5:7,alt?8:4);c.fillStyle='#e0c0a060';c.fillRect(x+1,y+1,1,5);c.fillStyle='#352b252b';c.fillRect(x+6,y,1,7);}
 for(let i=0;i<9000;i++){c.fillStyle=rand()>.5?'#ffffff12':'#00000012';c.fillRect(rand()*w,rand()*h,1,rand()*5);}
 },1024,1024);rug.wrapS=rug.wrapT=T.RepeatWrapping;rug.repeat.set(3.5,2.5);
-const meshFabric=texture((c,w,h)=>{c.fillStyle='#282a28';c.fillRect(0,0,w,h);c.fillStyle='#42453f';for(let y=0;y<h;y+=6)for(let x=0;x<w;x+=5)c.fillRect(x,y,2,3);});
-function material(color,extra={}){return new T.MeshStandardMaterial({color,roughness:.75,...extra});}const oak=material('#ffffff',{map:wood,bumpMap:wood,bumpScale:.008,roughness:.48}),black=material('#20211f'),metal=material('#9c9c92',{metalness:.85,roughness:.22});
+function material(color,extra={}){return new T.MeshStandardMaterial({color,roughness:.75,...extra});}const oak=new T.MeshPhysicalMaterial({map:wood,bumpMap:wood,bumpScale:.004,roughness:.52,clearcoat:.14,clearcoatRoughness:.43}),black=material('#20211f');
 const all=[];function obj(geometry,m,x,y,z,parent=scene){const o=new T.Mesh(geometry,typeof m==='object'?m:material(m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);all.push(o);return o;}
 function box(w,h,d,m,x,y,z,p=scene){return obj(((w>.25&&h>.065&&d>.1)?new RoundedBoxGeometry(w,h,d,2,Math.min(.035,h*.15,d*.12)):new T.BoxGeometry(w,h,d)),m,x,y,z,p);}function cyl(a,b,h,m,x,y,z,p=scene,n=24){return obj(new T.CylinderGeometry(a,b,h,n),m,x,y,z,p);}function sphere(rad,m,x,y,z,p=scene){return obj(new T.SphereGeometry(rad,20,14),m,x,y,z,p);}
 function bar(a,b,width,m,p=scene){const v=new T.Vector3(...a),end=new T.Vector3(...b),d=end.clone().sub(v);const o=cyl(width,width,d.length(),m,0,0,0,p,12);o.position.copy(v.add(end).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o;}
@@ -54,21 +67,29 @@ function group(x,y,z){const g=new T.Group();g.position.set(x,y,z);scene.add(g);r
 
 // Fixed close-up composition. All objects remain actual lit geometry.
 camera.fov=32;camera.position.set(0,4.25,12.2);camera.lookAt(0,4.1,0);camera.updateProjectionMatrix();
-sun.position.set(-6,8,-4);sun.target.position.set(0,1.75,.8);sun.intensity=4.4;fill.intensity=.30;scene.environmentIntensity=.30;
+fill.position.set(-3.5,5.6,7);fill.intensity=.43;scene.environmentIntensity=.38;
 // A seamless, edge-free receiving surface makes the separation behind the desk visible.
 const backdropTexture=texture((c,w,h)=>{const g=c.createRadialGradient(w*.35,h*.32,0,w*.44,h*.43,w*.47);g.addColorStop(0,'#f1ede3');g.addColorStop(.48,'#ded8cb');g.addColorStop(1,'#b5aea2');c.fillStyle=g;c.fillRect(0,0,w,h);for(let i=0;i<40000;i++){c.fillStyle=rand()>.5?'#ffffff08':'#5a4c3b08';c.fillRect(rand()*w,rand()*h,1,1);}},1024,1024);
 backdropTexture.repeat.set(60/26,45/19);backdropTexture.offset.set((1-60/26)/2,(1-45/19)/2);
 const backdrop=new T.Mesh(new T.PlaneGeometry(60,45),material('#ffffff',{map:backdropTexture,roughness:1}));backdrop.position.set(0,4,-10);backdrop.receiveShadow=true;scene.add(backdrop);
 
-const deskFinish=texture((c,w,h)=>{c.fillStyle='#aaaaaa';c.fillRect(0,0,w,h);for(let i=0;i<18000;i++){const v=145+Math.floor(rand()*35);c.fillStyle=`rgb(${v},${v},${v})`;c.fillRect(rand()*w,rand()*h,1,1);}},1024,1024);deskFinish.wrapS=deskFinish.wrapT=T.RepeatWrapping;deskFinish.repeat.set(3,1);
-const desktopMaterial=material('#e5dfd3',{roughness:.4,roughnessMap:deskFinish});
-const desk=obj(new RoundedBoxGeometry(13,.32,3.6,5,.065),desktopMaterial,0,1.58,.2);
-box(12.88,.075,3.48,oak,0,1.385,.2);
+const deskFinish=texture((c,w,h)=>{
+ c.fillStyle='#dedad1';c.fillRect(0,0,w,h);
+ for(let i=0;i<28000;i++){
+  c.fillStyle=i%3?'#978d7e20':'#fff8eb90';
+  c.fillRect(rand()*w,rand()*h,.6+rand()*.8,.6+rand()*.8);
+ }
+},1024,512);
+deskFinish.wrapS=deskFinish.wrapT=T.RepeatWrapping;deskFinish.repeat.set(2,1);
+const desktopMaterial=new T.MeshPhysicalMaterial({map:deskFinish,bumpMap:deskFinish,bumpScale:.0014,roughness:.49,clearcoat:.13,clearcoatRoughness:.52});
+obj(new RoundedBoxGeometry(13,.253,3.6,5,.047),desktopMaterial,0,1.6235,.2);
+obj(new RoundedBoxGeometry(12.97,.125,3.575,5,.034),oak,0,1.449,.2);
+box(12.85,.018,3.46,material('#826244',{roughness:.74}),0,1.384,.2);
 // Visible apron, beveled front lip and inset supports give the desk genuine volume.
 box(11.8,.38,.12,oak,0,1.12,-1.22);
 for(const x of [-5.3,5.3]){box(.24,1.6,.24,oak,x,.55,-.78);box(.24,1.6,.24,oak,x,.55,1.48);}
 
-const silver=material('#b9b9af',{metalness:.65,roughness:.32});
+const silver=material('#bac1c2',{metalness:.65,roughness:.32});
 const monitor=group(0,3.9,-.3);
 // Thin but genuinely machined enclosure: separate rear shell, metal chamfer,
 // recessed graphite lip, elastomer gasket and polished cover-glass edge.
@@ -81,6 +102,7 @@ function frameLayer(w,h,iw,ih,depth,z,finish,radius=.025,bevel=.003,bottom=0,par
  return obj(geometry,finish,0,0,z,parent);
 }
 const brushedEdge=texture((c,w,h)=>{c.fillStyle='#a5a5a5';c.fillRect(0,0,w,h);for(let y=0;y<h;y++){c.fillStyle=y%3?'#b4b4b4':'#737373';c.fillRect(0,y,w,1);}},256,128);
+brushedEdge.colorSpace=T.NoColorSpace;
 const edgeMetal=new T.MeshPhysicalMaterial({color:'#76828b',metalness:.82,roughness:.29,roughnessMap:brushedEdge,clearcoat:.45,clearcoatRoughness:.2});
 frameLayer(5.402,3.082,5.364,3.044,.021,.041,edgeMetal,.028,.004,.10);
 frameLayer(5.365,3.045,5.289,2.990,.020,.066,material('#333b43',{metalness:.55,roughness:.32}),.022,.003,.10);
@@ -99,7 +121,16 @@ box(.16,.008,.002,silver,0,-1.568,.095,monitor);
 for(const x of [2.26,2.34,2.42])cyl(.012,.012,.009,material('#353d43',{roughness:.3,metalness:.6}),x,-1.642,-.005,monitor,16);
 const cable=new T.CatmullRomCurve3([new T.Vector3(.4,2.6,-.5),new T.Vector3(1.3,1.9,-.6),new T.Vector3(2.3,1.78,-.6)]);obj(new T.TubeGeometry(cable,48,.026,12,false),black,0,0,0);
 
-box(.55,.67,.27,silver,0,-1.78,-.16,monitor);box(1.65,.055,.68,silver,0,-2.105,.08,monitor);
+// Separate anodized column, die-cast foot, rubber pad and hinge.
+const satinAluminum=new T.MeshPhysicalMaterial({color:'#aeb6b7',metalness:.73,roughness:.35,roughnessMap:brushedEdge,anisotropy:.34,clearcoat:.18,clearcoatRoughness:.45});
+const standDark=material('#343d40',{metalness:.38,roughness:.55});
+obj(new RoundedBoxGeometry(.58,.70,.29,5,.042),satinAluminum,0,-1.769,-.16,monitor);
+obj(new RoundedBoxGeometry(.48,.56,.012,4,.005),material('#8e999c',{metalness:.54,roughness:.46}),0,-1.778,-.014,monitor);
+obj(new RoundedBoxGeometry(.30,.047,.018,4,.008),standDark,0,-1.90,-.004,monitor);
+obj(new RoundedBoxGeometry(.39,.16,.255,5,.04),standDark,0,-1.516,-.23,monitor);
+obj(new RoundedBoxGeometry(1.68,.077,.78,5,.032),satinAluminum,0,-2.100,.12,monitor);
+obj(new RoundedBoxGeometry(1.56,.018,.69,4,.008),standDark,0,-2.141,.12,monitor);
+box(1.42,.006,.005,material('#c4cdcf',{metalness:.67,roughness:.36}),0,-2.092,.509,monitor);
 const targets={},surfaces={};
 function surface(id,g,w,h,x,y,z,draw,W=1600,H=900){const hires=(c)=>{c.save();c.scale(2,2);draw(c,W,H);c.restore();};const tex=texture(hires,W*2,H*2);const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}));mesh.position.set(x,y,z);g.add(mesh);surfaces[id]={tex,draw:hires,W:W*2,H:H*2};targets[id]=g;return mesh;}
 const state={inputTitle:'An office for your ideas and your work.',inputSummary:'Share an idea or upload a video.',trendTitle:'Trend Watch',trendSummary:'Trending videos and picks for your niche',reportTitle:'Your creative profile',reportSummary:'Your experience, ideas, and work shape a report that grows with you.'};
@@ -137,7 +168,10 @@ setScreenWhites(radarScreen.material,.72);
 box(.12,.005,.002,distantFinish('#a58a67',{metalness:.40,roughness:.6}),0,-radarOuterHeight/2+.036,.105,radar);
 sphere(.005,material('#a2e3df',{emissive:'#0abab5',emissiveIntensity:.15}),1.53,-radarOuterHeight/2+.036,.106,radar);
 addEventListener('pagehide',()=>{radarScreen.material.dispose();radarScreen.geometry.dispose();});
-const note=group(-3.05,5.57,-1.05);note.scale.setScalar(1.5);note.rotation.set(0,0,0);box(2.15,2.25,.025,material('#ead6dc'),0,0,0,note);box(.72,.18,.03,material('#e4cad4',{transparent:true,opacity:.75}),0,1.11,.03,note);
+const note=group(-3.05,5.57,-1.05);note.scale.setScalar(1.5);note.rotation.set(0,0,0);
+box(2.15,2.25,.025,material('#ead6dc',{bumpMap:deskFinish,bumpScale:.0004,roughness:.93}),0,0,0,note);
+const tape=new T.MeshPhysicalMaterial({color:'#e2cfd6',transparent:true,opacity:.78,roughness:.64,clearcoat:.20,clearcoatRoughness:.48});
+obj(new RoundedBoxGeometry(.72,.18,.011,3,.004),tape,0,1.11,.025,note);
 function noteUI(c,w,h){reportPreview(c,w,h,previews.report);}
 const paperFace=surface('report',note,2.1,2.205,0,-.01,.018,noteUI,800,840);
 setScreenWhites(paperFace.material,1.05);
@@ -147,7 +181,11 @@ const humanContactCard=createHumanContactCard(T,scene,texture);targets.human=hum
 
 // Subtle tabletop contact shadows beneath the stand and accessories.
 const contactMap=texture((c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,'rgba(31,25,20,.42)');g.addColorStop(.4,'rgba(31,25,20,.17)');g.addColorStop(1,'rgba(31,25,20,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});
-for(const [x,z,w,d] of [[0,0,2.8,1.1],[-5.1,-.15,1.5,1.45],[4.7,-.2,1.2,1.2]]){const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:contactMap,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,1.751,z);scene.add(m);}
+const contactMaterial=new T.MeshBasicMaterial({map:contactMap,transparent:true,depthWrite:false,opacity:.68});
+for(const [x,y,z,w,d] of [[0,1.751,-.18,2.4,1.16],[-4.78,1.751,-.36,1.58,1.5],[4.86,1.751,-.63,.86,.83],[3.91,1.751,.68,1.43,1.02],[2.62,1.751,.93,1.13,.89],[-3.85,deskBooks.clockBase-.002,.35,.96,.58]]){
+ const shadow=new T.Mesh(new T.PlaneGeometry(w,d),contactMaterial);
+ shadow.rotation.x=-Math.PI/2;shadow.position.set(x,y,z);scene.add(shadow);
+}
 // Sculpted keycaps, readable legends and separate keyboard enclosure.
 createDetailedKeyboard(T,scene,texture);
 // Paper fibers and a small folded corner provide physical edges in the analysis note.
@@ -194,19 +232,19 @@ diffuseColor.rgb*=wallColor+.38*wallColor*(vec3(1.0)-wallColor);
 // The background belongs to the world, so the same camera rotation affects every layer.
 const photographicWall=new T.Mesh(new T.PlaneGeometry(1660/948,1),photographicMaterial);photographicWall.position.set(0,3.9,-15);photographicWall.renderOrder=-100;scene.add(photographicWall);backdrop.visible=false;
 function fitPhotographicBackdrop(){
-const homeDistance=innerWidth/innerHeight<1?18.5:11.6;
+const homeDistance=innerWidth/innerHeight<1?18.5:12.05;
 const visibleHeight=2*(homeDistance+15)*Math.tan(T.MathUtils.degToRad(camera.fov/2));
 // World-space overscan exceeds the full horizontal and vertical pointer orbit range.
 const size=visibleHeight*Math.max(1,camera.aspect/(1660/948))*1.20;photographicWall.scale.setScalar(size);photographicWall.position.y=4.1-15*.15/homeDistance;
 }
 const deskAssets=Promise.all([
-asset('desk_lamp.glb',3.3,-5.05,1.75,-.15,.2,model=>refineDeskLamp(T,model)),
-asset('pens_with_pencil_holder_-_desk_props.glb',1.35,5.0,1.75,-.35,0,model=>refineDeskAsset(T,model,'pens',texture)),
+asset('desk_lamp.glb',3.3,-4.78,1.75,-.36,.12,model=>refineDeskLamp(T,model,texture)),
+asset('pens_with_pencil_holder_-_desk_props.glb',1.32,4.86,1.75,-.63,-.15,model=>refineDeskAsset(T,model,'pens',texture)),
 asset('digital_clock.glb',.55,-3.85,deskBooks.clockBase,.35,-Math.PI/2,model=>refineDeskAsset(T,model,'clock',texture)),
-asset('canon_eos_5d_mark_iv.glb',.72,4.05,1.75,.65,Math.PI+.16,model=>refineDeskAsset(T,model,'camera',texture)),
-asset('high-clarity_glass_coffee_mug__cup.glb',.65,2.7,1.78,.9,0,model=>refineDeskAsset(T,model,'mug',texture))]);
+asset('canon_eos_5d_mark_iv.glb',.72,3.91,1.75,.68,Math.PI+.16,model=>refineDeskAsset(T,model,'camera',texture)),
+asset('high-clarity_glass_coffee_mug__cup.glb',.65,2.62,1.779,.93,-.15,model=>refineDeskAsset(T,model,'mug',texture))]);
 deskAssets.then(([deskLamp,deskPens,,deskCamera,deskMug])=>{
- addDeskPropDetails(T,scene,{pens:deskPens,mug:deskMug,camera:deskCamera,clockBase:deskBooks.clockBase},texture);
+ addDeskPropDetails(T,scene,{pens:deskPens,mug:deskMug,camera:deskCamera},texture);
  lightDeskLamp(T,scene,deskLamp);
  snapshotDirty=true;
  document.body.dataset.sceneAssets=failed.length?'partial':'ready';
@@ -223,7 +261,7 @@ window.updateStudioSummary=(next={})=>{
 // Small, bounded camera orbit creates depth parallax while keeping the frontal composition.
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 const pointerAim=new T.Vector2(),pointerView=new T.Vector2();
-const focusPoint=new T.Vector3(0,4.1,0),introFocus=new T.Vector3(0,2.9,0),animatedFocus=new T.Vector3();let previousFrame=performance.now();
+const focusPoint=new T.Vector3(0,4.22,0);let previousFrame=performance.now();
 r.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||motionPreference.matches)return;pointerAim.set(T.MathUtils.clamp(e.clientX/innerWidth*2-1,-1,1),T.MathUtils.clamp(1-e.clientY/innerHeight*2,-1,1));});
 r.domElement.addEventListener('pointerleave',()=>pointerAim.set(0,0));
 addEventListener('blur',()=>pointerAim.set(0,0));
@@ -231,9 +269,8 @@ motionPreference.addEventListener('change',()=>pointerAim.set(0,0));
 let running=true;function render(now=performance.now()){
 if(!running)return;const dt=Math.min((now-previousFrame)/1000,.05);previousFrame=now;
 const progress=enterStartedAt===null?0:motionPreference.matches?1:T.MathUtils.clamp((now-enterStartedAt)/650,0,1);
-const blend=progress*progress*progress*(progress*(progress*6-15)+10);
 if(motionPreference.matches||progress<1)pointerAim.set(0,0);pointerView.lerp(pointerAim,1-Math.exp(-4.5*dt));
-const portrait=innerWidth/innerHeight<1,distance=portrait?18.5:11.6,angle=pointerView.x*.065;
+const portrait=innerWidth/innerHeight<1,distance=portrait?18.5:12.05,angle=pointerView.x*.065;
 const nearPosition=new T.Vector3(Math.sin(angle)*distance,4.25+pointerView.y*.16,Math.cos(angle)*distance);
 const farPosition=new T.Vector3(0,4.25,distance);
 if(enterStartedAt===null){camera.position.copy(farPosition);camera.lookAt(focusPoint);}else{camera.position.copy(nearPosition);camera.lookAt(focusPoint);}backgroundSaturation.value=1-.46*progress;

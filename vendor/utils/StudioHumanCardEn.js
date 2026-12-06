@@ -5,12 +5,20 @@ import {RoundedBoxGeometry} from './RoundedBoxGeometry.js';
 export function createHumanContactCard(T,scene,makeTexture){
  const group=new T.Group();group.position.set(-2.63,1.75,1.28);scene.add(group);
  const paper=new T.MeshStandardMaterial({color:'#e6dcc5',roughness:.85});
- const bronze=new T.MeshPhysicalMaterial({color:'#8e7351',metalness:.63,roughness:.38,clearcoat:.12});
+ const brush=makeTexture((c,w,h)=>{
+  c.fillStyle='#bcbcbc';c.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=2){c.fillStyle=y%6?'#a8a8a8':'#d4d4d4';c.fillRect(0,y,w,1);}
+ },256,128);
+ brush.colorSpace=T.NoColorSpace;
+ const bronze=new T.MeshPhysicalMaterial({color:'#92714d',metalness:.72,roughness:.41,roughnessMap:brush,anisotropy:.40,clearcoat:.19});
+ const edge=new T.MeshStandardMaterial({color:'#b49a73',metalness:.64,roughness:.44});
  const darkMetal=new T.MeshStandardMaterial({color:'#4b584e',metalness:.4,roughness:.4});
  function add(geo,mat,x,y,z,parent=group){const mesh=new T.Mesh(geo,mat);mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);return mesh;}
  add(new RoundedBoxGeometry(1.00,.035,.29,4,.012),bronze,0,.022,0);
  add(new RoundedBoxGeometry(.78,.006,.20,3,.003),darkMetal,0,.003,0);
- add(new RoundedBoxGeometry(.85,.064,.062,4,.009),bronze,0,.067,.015);
+ add(new RoundedBoxGeometry(.88,.064,.083,4,.012),bronze,0,.066,.015);
+ add(new RoundedBoxGeometry(.855,.006,.017,3,.003),edge,0,.068,.053);
+ add(new RoundedBoxGeometry(.853,.006,.015,3,.003),darkMetal,0,.100,.012);
  const card=new T.Group();card.position.set(0,.348,-.007);card.rotation.x=-.13;group.add(card);
  add(new RoundedBoxGeometry(1.055,.606,.015,4,.007),paper,0,0,0,card);
  add(new T.BoxGeometry(1.044,.003,.016),new T.MeshStandardMaterial({color:'#c4b698',roughness:1}),0,-.295,0,card);
@@ -40,5 +48,5 @@ export function createHumanContactCard(T,scene,makeTexture){
  button.addEventListener('click',()=>window.dispatchEvent(new CustomEvent('studio:select',{detail:{entry:'human'}})));
  const points=[[-.5275,-.303,.009],[.5275,-.303,.009],[-.5275,.303,.009],[.5275,.303,.009]].map(p=>new T.Vector3(...p));
  function syncHitArea(camera){button.hidden=!document.body.hasAttribute('data-entered');if(button.hidden)return;card.updateWorldMatrix(true,false);const projected=points.map(p=>p.clone().applyMatrix4(card.matrixWorld).project(camera)),xs=projected.map(p=>(p.x*.5+.5)*innerWidth),ys=projected.map(p=>(-.5*p.y+.5)*innerHeight);const left=Math.min(...xs),top=Math.min(...ys);Object.assign(button.style,{left:`${left}px`,top:`${top}px`,width:`${Math.max(...xs)-left}px`,height:`${Math.max(...ys)-top}px`});}
- return {group,setHovered,syncHitArea,dispose(){button.remove();style.remove();art.dispose();}};
+ return {group,setHovered,syncHitArea,dispose(){button.remove();style.remove();art.dispose();brush.dispose();}};
 }
