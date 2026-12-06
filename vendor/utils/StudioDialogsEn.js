@@ -117,6 +117,7 @@ dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const r=
 dialog.addEventListener('close',()=>{dialog.querySelectorAll('video').forEach(v=>v.pause());lastFocus?.focus?.({preventScroll:true});});
 addEventListener('pagehide',()=>{if(previewURL)URL.revokeObjectURL(previewURL);});
 // Load the saved archive for the scene boards.
+window.addEventListener('studio:scene-ready',syncScene,{once:true});
 refresh().then(()=>{
  references.load({quiet:true});
  loadTrends('related');

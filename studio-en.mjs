@@ -1,3 +1,5 @@
-await import('./vendor/utils/StudioHybridEn.js');
-await import('./vendor/utils/StudioDialogsEn.js');
-await import('./vendor/utils/StudioHumanContactEn.js');
+await Promise.all([
+ import('./vendor/utils/StudioHybridEn.js'),
+ import('./vendor/utils/StudioDialogsEn.js'),
+ import('./vendor/utils/StudioHumanContactEn.js'),
+]);

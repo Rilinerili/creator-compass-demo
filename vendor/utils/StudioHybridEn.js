@@ -194,13 +194,13 @@ const foldShape=new T.Shape();foldShape.moveTo(0,0);foldShape.lineTo(-.16,0);fol
 // Screen bezel joints, lower speakers and inset stand details.
 for(let i=0;i<22;i++)box(.024,.005,.008,material('#101214'),-.61+i*.057,-1.50,-.058,monitor);
 box(.41,.018,.012,material('#666b69',{metalness:.5,roughness:.3}),0,-1.92,-.017,monitor);
-const loader=new GLTFLoader(),loaded=[],failed=[];
+const loader=new GLTFLoader(),failed=[];
 async function asset(file,height,x,y,z,rotation=0,edit){
  try{const gltf=await loader.loadAsync(new URL('../../models/'+file,import.meta.url).href);const model=gltf.scene;if(edit)edit(model);model.rotation.y+=rotation;model.updateMatrixWorld(true);
  const bounds=new T.Box3().setFromObject(model);const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());const scale=height/size.y;
  const wrap=new T.Group();model.scale.multiplyScalar(scale);model.position.x-=center.x*scale;model.position.y-=bounds.min.y*scale;model.position.z-=center.z*scale;wrap.add(model);wrap.position.set(x,y,z);scene.add(wrap);
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const materials=Array.isArray(o.material)?o.material:[o.material];for(const m of materials){if(m.map)m.map.anisotropy=Math.min(16,r.capabilities.getMaxAnisotropy());if(m.transparent&&m.opacity===1){m.alphaTest=.35;m.depthWrite=true;}}}});
- loaded.push(file);snapshotDirty=true;return wrap;
+  return wrap;
  }catch(e){failed.push(file);console.error('Some models could not load',file,e);return null;}
 }
 
@@ -280,5 +280,7 @@ humanContactCard.syncHitArea(camera);
 
 if(enterStartedAt!==null||snapshotDirty){composer.render();if(enterStartedAt===null){const photo=document.getElementById('entrance-photo');photo.src=r.domElement.toDataURL('image/png');photo.decode().then(()=>{requestAnimationFrame(()=>requestAnimationFrame(()=>{if(enterStartedAt===null)photo.classList.add('clear');}));}).catch(()=>{});snapshotDirty=false;}}
 requestAnimationFrame(render);
-}render();document.body.dataset.scene=failed.length?'partial':'ready';document.getElementById('entrance-ready').textContent='OFFICE READY';status.textContent='';addEventListener('pagehide',()=>{running=false;humanContactCard.dispose();r.dispose();composer.dispose();});
+}render();document.body.dataset.scene=failed.length?'partial':'ready';document.getElementById('entrance-ready').textContent='OFFICE READY';status.textContent='';
+window.dispatchEvent(new Event('studio:scene-ready'));
+addEventListener('pagehide',()=>{running=false;humanContactCard.dispose();r.dispose();composer.dispose();});
 }catch(e){console.error(e);document.body.dataset.scene='failed';status.textContent='The studio could not load. Refresh to try again.';}
